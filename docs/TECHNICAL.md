@@ -99,3 +99,19 @@ Dữ liệu người học xóa theo `users` (ON DELETE CASCADE). Bản ghi âm 
 1. Thêm/sửa bài trong `shared/curriculum/phaseN.ts` theo định dạng sẵn có.
 2. Tăng `CONTENT_VERSION` trong `server/db.ts` để nạp lại bảng nội dung.
 3. Chạy `npm test` (kiểm tra cấu trúc giáo trình) và `npm run export:curriculum`.
+
+## 8. Bản chạy trên Claude (artifact)
+
+Cùng mã giao diện, build bằng `vite build --mode artifact` (`IS_ARTIFACT` trong `src/lib/platform.ts`). Không có máy chủ: `src/lib/api.ts` chuyển mọi lời gọi `/api/...` sang `src/lib/artifact/backend.ts`, một "máy chủ trong trình duyệt" có cùng các đường dẫn.
+
+| Phần | Bản cài trên máy | Bản trên Claude |
+|---|---|---|
+| Lưu trữ | SQLite | Khả năng `db` + `user` của Claude, vùng riêng `data/users/<id>/` (người khác, kể cả chủ trang, không đọc được). Không có db → `localStorage`, có thông báo |
+| Gia sư AI | Claude API qua máy chủ | Khả năng `sample` (tài khoản Claude của người học). Dùng chung `shared/tutor.ts` (quy tắc sư phạm, định dạng nhận xét) |
+| Nói thành chữ | Web Speech API | Khả năng `dictation` (gọi trong cú bấm; tự dừng sau ~2 giây im lặng) |
+| Đọc mẫu | speechSynthesis | speechSynthesis; nếu thiết bị không có giọng tiếng Anh thì dùng khả năng `tts` |
+| Xuất tệp | `<a download>` | Khả năng `downloads` (`src/lib/saveFile.ts`) |
+| Điều hướng | BrowserRouter | MemoryRouter (trang không đổi được đường dẫn) |
+| Hộp xác nhận | Hộp xác nhận trong trang (`ConfirmHost`) cho cả hai bản (Claude chặn `window.confirm`) |
+
+**Bố trí dữ liệu** (giới hạn của Claude: 25.000 tài liệu cho cả artifact, 256 KiB mỗi tài liệu): mỗi người học khoảng 15–50 tài liệu — `profile`, `progress`, `cards-0`…`cards-7` (thẻ chia 8 phần theo băm id; ~1.600 thẻ < 256 KiB mỗi phần), `errors` (300 lỗi gần nhất), `sessions` (gộp theo ngày + hoạt động), `assessments`, `usage`, và `conv-<id>` cho tối đa 30 hội thoại gần nhất (40 tin nhắn mỗi hội thoại). Ghi được gom lại (0,7 giây), mỗi tài liệu một lần ghi tại một thời điểm; khi tải mà chưa xác nhận được dữ liệu từ Claude (bộ nhớ đệm/hết 10 giây) thì không ghi đè lên kho, chỉ lưu tạm trong trình duyệt và báo cho người học.

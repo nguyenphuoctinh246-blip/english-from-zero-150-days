@@ -1,3 +1,4 @@
+import { IS_ARTIFACT } from "./platform";
 // Gọi API backend. Nếu mất kết nối, các thay đổi được xếp hàng trong localStorage
 // và tự gửi lại khi kết nối trở lại – không làm mất kết quả học tập.
 const QUEUE_KEY = "efz-pending-writes";
@@ -15,6 +16,16 @@ export class ApiError extends Error {
 }
 
 async function raw<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (IS_ARTIFACT) {
+    // Bản chạy trên Claude: không có máy chủ – xử lý ngay trong trình duyệt
+    const { handle, HttpError } = await import("./artifact/backend");
+    try {
+      return (await handle(method, path, body === undefined ? undefined : JSON.parse(JSON.stringify(body)))) as T;
+    } catch (e) {
+      if (e instanceof HttpError) throw new ApiError(e.status, e.message, e.code);
+      throw new ApiError(500, e instanceof Error ? e.message : "Lỗi không xác định");
+    }
+  }
   const res = await fetch(path, {
     method,
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,

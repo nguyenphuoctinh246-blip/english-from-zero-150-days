@@ -1,4 +1,5 @@
 // Màn hình chào mừng: khai báo thông tin, mục tiêu, thời lượng, giọng, kiểm tra đầu vào hoặc bắt đầu A0.
+import { IS_ARTIFACT } from "../lib/platform";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
@@ -36,7 +37,7 @@ export default function Onboarding() {
           <p>Chương trình giúp người Việt trưởng thành học tiếng Anh từ con số 0 hướng đến giao tiếp cơ bản (A2) trong khoảng 5 tháng, 15–60 phút mỗi ngày.</p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
             <li>150 ngày học có nội dung đầy đủ: từ vựng, phát âm, ngữ pháp, nghe, nói, phản xạ, hội thoại.</li>
-            <li>Gia sư AI song ngữ (cần cấu hình API key) – hoặc chế độ cơ bản không cần AI.</li>
+            <li>{IS_ARTIFACT ? "Gia sư AI song ngữ dùng tài khoản Claude của bạn (không cần cài đặt) – hoặc chế độ cơ bản không cần AI." : "Gia sư AI song ngữ (cần cấu hình API key) – hoặc chế độ cơ bản không cần AI."}</li>
             <li>Ôn tập ngắt quãng, báo cáo tiến bộ, kiểm tra hằng tuần và hằng tháng.</li>
           </ul>
           <Notice tone="info">

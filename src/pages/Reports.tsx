@@ -7,6 +7,7 @@ import { addDays, todayISO } from "@shared/logic/srs";
 import { internalBand, WEIGHTS } from "@shared/logic/scoring";
 import { SKILL_VI, VOCAB_STATUS_VI, type Skill, type VocabStatus } from "@shared/types";
 import { useStore } from "../lib/store";
+import { saveFile } from "../lib/saveFile";
 import { VOCAB_TARGET, vocabularySize } from "@shared/receptive/index";
 import { Card, Notice, PageHeader, Stat, Tabs } from "../components/ui";
 
@@ -50,19 +51,17 @@ export default function Reports() {
   const errCounts = Object.entries(pErr.reduce<Record<string, number>>((m, e) => ((m[e.category] = (m[e.category] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const band = internalBand(ins.total);
 
-  const exportCsv = () => {
+  const [note, setNote] = useState("");
+  const exportCsv = async () => {
     const rows = [["date", "day", "activity", "skill", "minutes"], ...sessions.map((s) => [s.date, s.day ?? "", s.activity, s.skill ?? "", s.minutes])];
-    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `efz-learning-sessions-${today}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const r = await saveFile(`efz-learning-sessions-${today}.csv`, rows.map((x) => x.join(",")).join("\n"), "text/csv");
+    setNote(r.ok ? "" : r.message);
   };
 
   return (
     <div>
       <PageHeader title="Báo cáo học tập" subtitle="Theo dõi tiến bộ thật: thời gian, kỹ năng, từ vựng, lỗi thường gặp." actions={<button className="btn-secondary btn-sm" onClick={exportCsv} disabled={!sessions.length}>Xuất CSV thời gian học</button>} />
+      {note && <div className="mb-3"><Notice tone="info">{note}</Notice></div>}
       <Tabs<Period> value={period} onChange={setPeriod} items={[{ id: "day", label: "Hôm nay" }, { id: "week", label: "7 ngày" }, { id: "month", label: "30 ngày" }, { id: "course", label: "Toàn khóa" }]} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Tổng thời gian" value={fmtMin(total)} />

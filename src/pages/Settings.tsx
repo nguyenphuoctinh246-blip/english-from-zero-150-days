@@ -1,6 +1,10 @@
 // Cài đặt cá nhân, quyền riêng tư, cấu hình AI, sao lưu và khôi phục dữ liệu.
 import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@shared/types";
+import { askConfirm } from "../components/ConfirmHost";
+import { IS_ARTIFACT } from "../lib/platform";
+import { saveFile } from "../lib/saveFile";
+import { todayISO } from "@shared/logic/srs";
 import { useStore } from "../lib/store";
 import { api } from "../lib/api";
 import { clearRecordings, deleteRecording, hasAccentVoice, hasSttConsent, listRecordings, recordSupported, resetSttConsent, speak, sttSupported, ttsSupported, type SavedRecording } from "../lib/speech";
@@ -23,21 +27,25 @@ export default function Settings() {
   const doExport = async () => {
     try {
       const data = await api.get<unknown>("/api/export");
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `english-from-zero-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      setMsg({ tone: "success", text: "Đã xuất tệp sao lưu (không gồm bản ghi âm và khóa API)." });
+      const r = await saveFile(`english-from-zero-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), "application/json");
+      setMsg(r.ok ? { tone: "success", text: "Đã xuất tệp sao lưu (không gồm bản ghi âm và khóa API)." } : { tone: "info", text: r.message });
     } catch (e) {
       setMsg({ tone: "error", text: `Không xuất được dữ liệu: ${(e as Error).message}` });
+    }
+  };
+  const doCopy = async () => {
+    try {
+      const data = await api.get<unknown>("/api/export");
+      await navigator.clipboard.writeText(JSON.stringify(data));
+      setMsg({ tone: "success", text: "Đã sao chép dữ liệu sao lưu. Dán vào một tệp .json để cất giữ." });
+    } catch {
+      setMsg({ tone: "error", text: "Trình duyệt không cho sao chép. Hãy dùng “Xuất dữ liệu (JSON)”." });
     }
   };
   const doImport = async (f: File) => {
     try {
       const data = JSON.parse(await f.text());
-      if (!confirm("Khôi phục sẽ THAY THẾ toàn bộ tiến độ hiện tại bằng dữ liệu trong tệp. Tiếp tục?")) return;
+      if (!(await askConfirm("Khôi phục sẽ THAY THẾ toàn bộ tiến độ hiện tại bằng dữ liệu trong tệp. Tiếp tục?", { okLabel: "Khôi phục" }))) return;
       await api.post("/api/import", data);
       await reload();
       setMsg({ tone: "success", text: "Đã khôi phục dữ liệu từ tệp sao lưu." });
@@ -79,6 +87,13 @@ export default function Settings() {
 
         <Card title="Quyền riêng tư: micro & bản ghi âm">
           <div className="space-y-3">
+            {IS_ARTIFACT ? (
+              <>
+                <p>Nói thành chữ: {sttSupported() ? "✓ dùng tính năng đọc chính tả của Claude" : "không khả dụng ở chế độ xem này (Safari, Firefox, ứng dụng di động…) – hãy gõ câu trả lời"}.</p>
+                <p className="muted">Micro do Claude giữ và chỉ bật khi bạn bấm 🎤; trang chỉ nhận chữ, không nhận âm thanh. Lần đầu Claude sẽ hỏi bạn cho phép; có thể tắt trong menu Quyền của trang. Ghi âm và nghe lại bản thu chỉ có ở bản cài trên máy.</p>
+              </>
+            ) : (
+            <>
             <Toggle checked={profile.recordConsent} onChange={(v) => set({ recordConsent: v })} label="Lưu bản ghi âm trên máy này (IndexedDB) để nghe lại sau" />
             <p className="muted">Khi tắt, bản ghi chỉ tồn tại trong phiên luyện tập và bị xóa khi rời trang. Bản ghi không bao giờ được gửi lên máy chủ hay AI.</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -89,7 +104,7 @@ export default function Settings() {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <b>Bản ghi đã lưu ({recs?.length ?? 0})</b>
-                {recs && recs.length > 0 && <button className="btn-danger btn-sm" onClick={async () => { if (confirm("Xóa tất cả bản ghi âm?")) { await clearRecordings(); loadRecs(); } }}>Xóa tất cả</button>}
+                {recs && recs.length > 0 && <button className="btn-danger btn-sm" onClick={async () => { if (await askConfirm("Xóa tất cả bản ghi âm?")) { await clearRecordings(); loadRecs(); } }}>Xóa tất cả</button>}
               </div>
               {!recs?.length ? <p className="muted">Không có bản ghi nào.</p> : (
                 <ul className="max-h-64 space-y-2 overflow-y-auto">
@@ -97,11 +112,17 @@ export default function Settings() {
                 </ul>
               )}
             </div>
+            </>
+            )}
           </div>
         </Card>
 
         <Card title="Gia sư AI (Claude)">
-          {ai.enabled ? <Notice tone="success">Đang hoạt động · mô hình {ai.model} · hôm nay {ai.usedToday}/{ai.limit} lượt.</Notice> : <Notice tone="warn">{ai.message || "Chưa cấu hình."}</Notice>}
+          {ai.enabled ? <Notice tone="success">Đang hoạt động · mô hình {ai.model} · hôm nay {ai.usedToday}{ai.limit ? `/${ai.limit}` : ""} lượt.</Notice> : <Notice tone="warn">{ai.message || "Chưa cấu hình."}</Notice>}
+          {IS_ARTIFACT ? (
+            <p className="mt-3 text-sm">Trên Claude, gia sư AI dùng chính tài khoản Claude của bạn – không cần API key, không cài đặt gì. Lần đầu dùng, Claude hỏi bạn cho phép trang này; mỗi lượt trò chuyện tính vào hạn mức sử dụng Claude của bạn. Nếu chưa cho phép hoặc hết hạn mức, phần mềm vẫn chạy ở chế độ cơ bản (kịch bản mẫu, nhận xét theo quy tắc).</p>
+          ) : (
+            <>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
             <li>Tạo tài khoản Claude Console và lấy API key (trả phí theo lượng dùng).</li>
             <li>Sao chép tệp <code>.env.example</code> thành <code>.env</code> ở thư mục dự án.</li>
@@ -109,23 +130,26 @@ export default function Settings() {
             <li>Khởi động lại máy chủ (<code>npm run dev</code> hoặc <code>npm start</code>).</li>
           </ol>
           <p className="muted mt-2">Khóa API chỉ nằm ở máy chủ, không bao giờ gửi xuống trình duyệt. Chi tiết: <code>docs/AI_SETUP.md</code>.</p>
+            </>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn-secondary btn-sm" onClick={() => refreshAi()}>Kiểm tra lại trạng thái</button>
-            <button className="btn-secondary btn-sm" onClick={async () => { if (confirm("Xóa toàn bộ lịch sử hội thoại với gia sư?")) { await api.del("/api/conversations").catch(() => null); setMsg({ tone: "success", text: "Đã xóa lịch sử hội thoại." }); } }}>Xóa lịch sử hội thoại</button>
+            <button className="btn-secondary btn-sm" onClick={async () => { if (await askConfirm("Xóa toàn bộ lịch sử hội thoại với gia sư?")) { await api.del("/api/conversations").catch(() => null); setMsg({ tone: "success", text: "Đã xóa lịch sử hội thoại." }); } }}>Xóa lịch sử hội thoại</button>
           </div>
         </Card>
 
         <Card title="Sao lưu & dữ liệu">
           {offline && <div className="mb-2"><Notice tone="warn">Đang mất kết nối máy chủ – không thể sao lưu/khôi phục lúc này.</Notice></div>}
-          <p className="muted">Dữ liệu được lưu trong SQLite trên máy chủ cục bộ của bạn (<code>data/efz.sqlite</code>).</p>
+          <p className="muted">{IS_ARTIFACT ? "Tiến độ được lưu riêng cho bạn trên Claude (người khác, kể cả người chia sẻ trang, không xem được). Nên xuất bản sao lưu định kỳ." : <>Dữ liệu được lưu trong SQLite trên máy chủ cục bộ của bạn (<code>data/efz.sqlite</code>).</>}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn-primary" onClick={doExport} disabled={offline}>Xuất dữ liệu (JSON)</button>
+            <button className="btn-secondary" onClick={doCopy} disabled={offline}>Sao chép dữ liệu</button>
             <button className="btn-secondary" onClick={() => fileRef.current?.click()} disabled={offline}>Khôi phục từ tệp</button>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ""; }} />
           </div>
           <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
             <button className="btn-danger" disabled={offline} onClick={async () => {
-              if (!confirm("XÓA TOÀN BỘ dữ liệu học tập (tiến độ, thẻ từ, lỗi, kết quả, hội thoại)? Không thể hoàn tác.")) return;
+              if (!(await askConfirm("XÓA TOÀN BỘ dữ liệu học tập (tiến độ, thẻ từ, lỗi, kết quả, hội thoại)? Không thể hoàn tác.", { okLabel: "Xóa toàn bộ" }))) return;
               await api.del("/api/data");
               await clearRecordings().catch(() => null);
               localStorage.removeItem("efz-state-cache");
@@ -144,10 +168,12 @@ export default function Settings() {
                 {[
                   ["Bài học, từ vựng, ôn tập, kiểm tra, báo cáo", "Không", "Không", "Không", "Không", "✓ Hoạt động"],
                   ["Đọc phát âm (Text-to-Speech)", "Tùy giọng*", "Không", "Không", "Không", ttsSupported() ? "✓ Hỗ trợ" : "✗ Không hỗ trợ"],
-                  ["Nói thành chữ (Speech-to-Text)", "Có (Chrome/Edge)", "Không", "Có", "Không", sttSupported() ? "✓ Hỗ trợ" : "✗ Không hỗ trợ – có thể gõ thay"],
-                  ["Ghi âm & nghe lại", "Không", "Không", "Có", "Không", recordSupported() ? "✓ Hỗ trợ" : "✗ Không hỗ trợ"],
+                  ["Nói thành chữ (Speech-to-Text)", IS_ARTIFACT ? "Có" : "Có (Chrome/Edge)", "Không", "Có", "Không", sttSupported() ? "✓ Hỗ trợ" : "✗ Không hỗ trợ – có thể gõ thay"],
+                  ["Ghi âm & nghe lại", "Không", "Không", "Có", "Không", recordSupported() ? "✓ Hỗ trợ" : IS_ARTIFACT ? "✗ Chỉ có ở bản cài trên máy" : "✗ Không hỗ trợ"],
                   ["Nhận xét câu theo quy tắc", "Không", "Không", "Không", "Không", "✓ Hoạt động"],
-                  ["Gia sư AI (hội thoại, nhận xét thông minh)", "Có", "Có", "Không", "Có (Claude API)", ai.enabled ? "✓ Đã cấu hình" : "✗ Chưa cấu hình"],
+                  IS_ARTIFACT
+                    ? ["Gia sư AI (hội thoại, nhận xét thông minh)", "Có", "Không", "Không", "Tính vào hạn mức Claude của bạn", ai.enabled ? "✓ Sẵn sàng" : "✗ Chưa cho phép / không khả dụng"]
+                    : ["Gia sư AI (hội thoại, nhận xét thông minh)", "Có", "Có", "Không", "Có (Claude API)", ai.enabled ? "✓ Đã cấu hình" : "✗ Chưa cấu hình"],
                   ["Chấm phát âm tự động từng âm vị", "—", "—", "—", "—", "Chưa hỗ trợ (dùng tự đánh giá có hướng dẫn)"],
                 ].map((r) => <tr key={r[0]} className="border-t border-slate-100 dark:border-slate-800">{r.map((c, i) => <td key={i} className="py-1 pr-2">{c}</td>)}</tr>)}
               </tbody>

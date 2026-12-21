@@ -1,3 +1,6 @@
+import { IS_ARTIFACT } from "./lib/platform";
+import { StorageBanner } from "./components/StorageBanner";
+import { ConfirmHost } from "./components/ConfirmHost";
 import { lazy, Suspense, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useStore } from "./lib/store";
@@ -110,6 +113,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:flex">
+      <ConfirmHost />
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 dark:border-slate-800 dark:bg-slate-900 lg:block">
         <div className="mb-6 px-3">
           <p className="text-lg font-extrabold leading-tight text-brand-700 dark:text-brand-300">ENGLISH FROM ZERO</p>
@@ -137,6 +141,7 @@ export default function App() {
           </div>
         )}
 
+        {IS_ARTIFACT && <StorageBanner />}
         {offline && (
           <div className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
             {t("offline")} {pendingCount() > 0 && `(${pendingCount()} thay đổi chờ gửi)`}

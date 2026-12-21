@@ -3,18 +3,25 @@
 // Lưu ý quyền riêng tư: nhận dạng giọng nói trên Chrome/Edge gửi âm thanh tới máy chủ của
 // nhà cung cấp trình duyệt; bản ghi âm chỉ lưu trên máy này (IndexedDB) khi người học đồng ý.
 
+import { claudeReady, IS_ARTIFACT } from "./platform";
+
 export type Accent = "en-US" | "en-GB";
 
-export const ttsSupported = () => typeof window !== "undefined" && "speechSynthesis" in window;
+const browserTts = () => typeof window !== "undefined" && "speechSynthesis" in window;
+type ClaudeTts = { speak(t: string, o?: { language?: string; rate?: number }): Promise<void>; stop(): void };
+/** Bản trên Claude: nếu thiết bị không có giọng tiếng Anh, dùng giọng đọc của Claude (khả năng `tts`). */
+const claudeTts = () => (IS_ARTIFACT ? claudeReady<ClaudeTts>("tts") : null);
+const hasEnglishVoice = () => loadVoices().some((v) => v.lang.toLowerCase().startsWith("en"));
+export const ttsSupported = () => browserTts() || !!claudeTts();
 
 let voicesCache: SpeechSynthesisVoice[] = [];
 function loadVoices(): SpeechSynthesisVoice[] {
-  if (!ttsSupported()) return [];
+  if (!browserTts()) return [];
   const v = window.speechSynthesis.getVoices();
   if (v.length) voicesCache = v;
   return voicesCache;
 }
-if (ttsSupported()) window.speechSynthesis.onvoiceschanged = () => loadVoices();
+if (browserTts()) window.speechSynthesis.onvoiceschanged = () => loadVoices();
 
 export function pickVoice(accent: Accent): SpeechSynthesisVoice | undefined {
   const voices = loadVoices();
@@ -34,6 +41,14 @@ export function speak(text: string, opts: { accent?: Accent; rate?: number; onEn
     return;
   }
   const clean = text.replace(/[↗↘_]/g, " ").replace(/\(w\)|\(j\)/g, "");
+  const ct = claudeTts();
+  if (ct && (!browserTts() || !hasEnglishVoice())) {
+    ct.speak(clean.slice(0, 2000), { language: "en", rate: Math.min(1.5, Math.max(0.7, opts.rate ?? 0.9)) }).then(
+      () => opts.onEnd?.(),
+      () => opts.onEnd?.(),
+    );
+    return;
+  }
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(clean);
   u.lang = opts.accent ?? "en-US";
@@ -46,7 +61,12 @@ export function speak(text: string, opts: { accent?: Accent; rate?: number; onEn
 }
 
 export function stopSpeaking() {
-  if (ttsSupported()) window.speechSynthesis.cancel();
+  if (browserTts()) window.speechSynthesis.cancel();
+  try {
+    claudeTts()?.stop();
+  } catch {
+    /* không có gì đang đọc */
+  }
 }
 
 /** Đọc lần lượt nhiều câu (dùng cho hội thoại) */
@@ -72,16 +92,90 @@ export function speakSequence(lines: string[], opts: { accent?: Accent; rate?: n
 
 // ---------------- Nhận dạng giọng nói ----------------
 type SR = any;
-export const sttSupported = () => typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+export const sttSupported = () =>
+  IS_ARTIFACT ? !!claudeReady("dictation") : typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
 let sttConsent = false;
-export const hasSttConsent = () => sttConsent || localStorage.getItem("efz-stt-consent") === "1";
+/** Bản trên Claude: Claude tự hỏi quyền đọc chính tả lần đầu, phần mềm không cần hỏi thêm. */
+export const hasSttConsent = () => IS_ARTIFACT || sttConsent || (() => { try { return localStorage.getItem("efz-stt-consent") === "1"; } catch { return false; } })();
 export function giveSttConsent(remember: boolean) {
   sttConsent = true;
   if (remember) localStorage.setItem("efz-stt-consent", "1");
 }
 
-export function listen(opts: { lang?: Accent; onResult: (text: string, final: boolean) => void; onEnd?: () => void; onError?: (msg: string) => void }): () => void {
+type ListenOpts = { lang?: Accent; onResult: (text: string, final: boolean) => void; onEnd?: () => void; onError?: (msg: string) => void };
+
+type Dictation = {
+  start(o?: { language?: string }): Promise<void>;
+  stop(): Promise<void>;
+  onPartial(h: (e: { text: string }) => void): () => void;
+  onFinal(h: (e: { text: string }) => void): () => void;
+  onState(h: (e: { state: string; reason?: string }) => void): () => void;
+};
+
+/** Bản trên Claude: micro do Claude giữ (khả năng `dictation`); trang chỉ nhận chữ, không nhận âm thanh.
+ *  Phải gọi ngay trong cú bấm của người học. Tự dừng khi người học ngừng nói khoảng 2 giây. */
+function listenDictation(opts: ListenOpts): () => void {
+  const d = claudeReady<Dictation>("dictation");
+  if (!d) {
+    opts.onError?.("Chế độ xem này không hỗ trợ nói thành chữ. Hãy gõ câu trả lời.");
+    opts.onEnd?.();
+    return () => {};
+  }
+  let acc = "";
+  let done = false;
+  let quiet: ReturnType<typeof setTimeout> | null = null;
+  const cap = setTimeout(() => void d.stop().catch(() => {}), 30_000);
+  const armQuiet = () => {
+    if (quiet) clearTimeout(quiet);
+    quiet = setTimeout(() => void d.stop().catch(() => {}), 2000);
+  };
+  const offs = [
+    d.onPartial(({ text }) => {
+      if (text) armQuiet();
+      opts.onResult((acc + text).trim(), false);
+    }),
+    d.onFinal(({ text }) => {
+      acc += text;
+      armQuiet();
+      opts.onResult(acc.trim(), false);
+    }),
+    d.onState(({ state, reason }) => {
+      if (state !== "idle" || done) return;
+      done = true;
+      clearTimeout(cap);
+      if (quiet) clearTimeout(quiet);
+      offs.forEach((o) => o());
+      const msg: Record<string, string> = {
+        not_granted: "Bạn chưa cho phép Claude nghe để chuyển giọng nói thành chữ. Có thể bật lại trong menu Quyền của trang, hoặc gõ câu trả lời.",
+        unavailable: "Nói thành chữ không khả dụng cho tài khoản/chế độ xem này. Hãy gõ câu trả lời.",
+        rate_limited: "Micro đang bận. Thử lại sau giây lát.",
+        upstream_error: "Micro hoặc dịch vụ nhận dạng gặp lỗi. Thử lại hoặc gõ câu trả lời.",
+      };
+      if (reason && msg[reason]) opts.onError?.(msg[reason]);
+      if (acc.trim()) opts.onResult(acc.trim(), true);
+      opts.onEnd?.();
+    }),
+  ];
+  d.start({ language: "en" }).catch((e: { code?: string }) => {
+    if (e?.code === "no_gesture") opts.onError?.("Bấm nút 🎤 để bắt đầu nói.");
+    else if (e?.code === "not_granted") opts.onError?.("Bạn chưa cho phép Claude nghe. Hãy gõ câu trả lời.");
+    else if (e?.code === "unavailable") opts.onError?.("Nói thành chữ không khả dụng ở đây. Hãy gõ câu trả lời.");
+    // bị từ chối trước khi kịp bắt đầu thì không có sự kiện "idle": tự kết thúc
+    setTimeout(() => {
+      if (done) return;
+      done = true;
+      clearTimeout(cap);
+      if (quiet) clearTimeout(quiet);
+      offs.forEach((o) => o());
+      opts.onEnd?.();
+    }, 0);
+  });
+  return () => void d.stop().catch(() => {});
+}
+
+export function listen(opts: ListenOpts): () => void {
+  if (IS_ARTIFACT) return listenDictation(opts);
   const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   if (!Ctor) {
     opts.onError?.("Trình duyệt này không hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge, hoặc gõ câu trả lời.");
@@ -123,7 +217,8 @@ export function listen(opts: { lang?: Accent; onResult: (text: string, final: bo
 }
 
 // ---------------- Ghi âm ----------------
-export const recordSupported = () => typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
+/** Bản trên Claude: trang không được dùng micro trực tiếp nên không ghi âm được (dùng bản cài trên máy). */
+export const recordSupported = () => !IS_ARTIFACT && typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
 
 let sessionRecordConsent = false;
 export const hasSessionRecordConsent = () => sessionRecordConsent;

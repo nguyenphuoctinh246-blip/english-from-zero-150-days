@@ -51,6 +51,10 @@ Phần mềm **khởi động và sử dụng được** (`npm run build && npm 
 - README, INSTALL, AI_SETUP, USER_GUIDE, TECHNICAL, CURRICULUM, TEST_REPORT, `.env.example`.
 - Sao lưu/khôi phục JSON, xóa dữ liệu, xóa hội thoại & bản ghi.
 
+### Bản chạy trên Claude (artifact)
+- Cùng 14 màn hình, chạy trực tiếp trên Claude: lưu tiến độ riêng cho từng người học (db), gia sư AI bằng tài khoản Claude của người học (sample, không cần API key), nói thành chữ (dictation), giọng đọc dự phòng (tts), sao lưu (downloads). Không có db thì lưu trong trình duyệt và báo rõ.
+- Giới hạn: không ghi âm/nghe lại bản thu; nói thành chữ chỉ có trên Chrome/Edge và ứng dụng Claude cho máy tính, phải bấm 🎤 mỗi lượt; người chỉ có quyền xem không lưu được lên Claude.
+
 ## Đang thực hiện
 - Không có hạng mục dở dang trong bản v1.0.
 

@@ -1,6 +1,7 @@
 // Gia sư AI song ngữ: chọn chế độ, chủ đề, độ khó, tốc độ; xem/xóa lịch sử hội thoại.
 import { useEffect, useState } from "react";
 import { ROLEPLAYS } from "@shared/curriculum/roleplays";
+import { askConfirm } from "../components/ConfirmHost";
 import { useStore, useStudyTimer } from "../lib/store";
 import { api } from "../lib/api";
 import { ChatPanel, type ChatConfig } from "../components/ChatPanel";
@@ -42,7 +43,7 @@ export default function Tutor() {
       <PageHeader title="Gia sư AI" subtitle="Gia sư hỏi bằng tiếng Anh, giải thích bằng tiếng Việt, gợi ý trước khi đưa đáp án và yêu cầu bạn nói lại câu đúng." />
       <div className="mb-4">
         {ai.enabled ? (
-          <Notice tone="success">Gia sư AI đang hoạt động ({ai.model}). Đã dùng hôm nay: {ai.usedToday}/{ai.limit} lượt.</Notice>
+          <Notice tone="success">Gia sư AI đang hoạt động ({ai.model}). Đã dùng hôm nay: {ai.usedToday}{ai.limit ? `/${ai.limit}` : ""} lượt.{!ai.limit && " " + ai.message}</Notice>
         ) : (
           <Notice tone="warn">{ai.message || "Chưa cấu hình gia sư AI."} Bạn vẫn có thể viết câu để được nhận xét theo bộ quy tắc ngữ pháp (chế độ cơ bản). Xem <b>Cài đặt → Gia sư AI</b>.</Notice>
         )}
@@ -62,7 +63,7 @@ export default function Tutor() {
         </Card>
       </div>
       <Card title="Lịch sử hội thoại (lưu trên máy của bạn)" className="mt-4" actions={history && history.length > 0 ? (
-        <button className="btn-danger btn-sm" onClick={async () => { if (confirm("Xóa toàn bộ lịch sử hội thoại?")) { await api.del("/api/conversations").catch(() => null); loadHistory(); } }}>Xóa tất cả</button>
+        <button className="btn-danger btn-sm" onClick={async () => { if (await askConfirm("Xóa toàn bộ lịch sử hội thoại?")) { await api.del("/api/conversations").catch(() => null); loadHistory(); } }}>Xóa tất cả</button>
       ) : undefined}>
         {!history ? <p className="muted">Đang tải…</p> : history.length === 0 ? <p className="muted">Chưa có hội thoại nào được lưu.</p> : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">

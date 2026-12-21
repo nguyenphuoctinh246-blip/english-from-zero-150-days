@@ -1,4 +1,5 @@
 // Trang chủ: bài hôm nay, tiến độ, ôn tập, nhận xét và đề xuất.
+import { IS_ARTIFACT } from "../lib/platform";
 import { Link } from "react-router-dom";
 import { getDay, VOCAB_BANK } from "@shared/curriculum/index";
 import { analyze } from "@shared/logic/adaptive";
@@ -87,7 +88,7 @@ export default function Home() {
 
       {!ai.enabled && (
         <Notice>
-          Bạn đang dùng <b>chế độ cơ bản</b> (không cần Internet/API): đầy đủ bài học, ôn tập, nghe, phát âm, kịch bản đóng vai và nhận xét lỗi theo quy tắc. Để có gia sư AI hội thoại tự do, xem <Link className="underline" to="/settings">Cài đặt → Gia sư AI</Link>.
+          Bạn đang dùng <b>chế độ cơ bản</b> ({IS_ARTIFACT ? "chưa cho phép trang này dùng Claude" : "không cần Internet/API"}): đầy đủ bài học, ôn tập, nghe, phát âm, kịch bản đóng vai và nhận xét lỗi theo quy tắc. Để có gia sư AI hội thoại tự do, xem <Link className="underline" to="/settings">Cài đặt → Gia sư AI</Link>.
         </Notice>
       )}
     </div>

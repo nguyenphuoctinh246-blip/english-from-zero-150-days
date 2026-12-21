@@ -131,14 +131,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const apply = () => {
       const t = s.profile.theme;
-      const dark = t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      // Trên Claude, trang xem có thể đặt data-theme="dark|light" trên thẻ gốc: theo đó khi chọn "Theo hệ thống"
+      const viewer = document.documentElement.dataset.theme;
+      const systemDark = viewer === "dark" || (viewer !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const dark = t === "dark" || (t === "system" && systemDark);
       document.documentElement.classList.toggle("dark", dark);
       document.documentElement.lang = s.profile.uiLang;
     };
     apply();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
+    const mo = new MutationObserver(apply);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => {
+      mq.removeEventListener("change", apply);
+      mo.disconnect();
+    };
   }, [s.profile.theme, s.profile.uiLang]);
 
   const actions = useMemo<Actions>(

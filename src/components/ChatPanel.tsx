@@ -5,6 +5,7 @@ import { errorLabel } from "@shared/logic/adaptive";
 import { api, ApiError } from "../lib/api";
 import { useStore } from "../lib/store";
 import { correctSentence, englishParts } from "../lib/correct";
+import { IS_ARTIFACT } from "../lib/platform";
 import { giveSttConsent, hasSttConsent, listen, speak, stopSpeaking, sttSupported, ttsSupported } from "../lib/speech";
 import { FeedbackView, SentenceInput } from "./learning";
 import { SpeakButton } from "./speech";
@@ -96,7 +97,8 @@ export function ChatPanel({ config, onTurn }: { config: ChatConfig; onTurn?: () 
   const say = (text: string) => {
     const en = englishParts(text);
     const after = () => {
-      if (voiceRef.current) startListening();
+      // Trên Claude, micro chỉ bật được từ cú bấm của người học → chờ người học bấm 🎤
+      if (voiceRef.current && !IS_ARTIFACT) startListening();
     };
     if (!autoSpeak || !en || !ttsSupported()) return after();
     speak(en, { accent: profile.accent, rate: config.speed === "slow" ? Math.min(profile.speechRate, 0.75) : profile.speechRate, onEnd: after });
@@ -191,14 +193,14 @@ export function ChatPanel({ config, onTurn }: { config: ChatConfig; onTurn?: () 
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={`chip ${useAi ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : ""}`}>
-          {useAi ? `🤖 Gia sư AI · ${ai.usedToday}/${ai.limit} lượt hôm nay` : "📘 Chế độ cơ bản: kịch bản mẫu + nhận xét theo quy tắc"}
+          {useAi ? `🤖 Gia sư AI · ${ai.usedToday}${ai.limit ? `/${ai.limit}` : ""} lượt hôm nay` : "📘 Chế độ cơ bản: kịch bản mẫu + nhận xét theo quy tắc"}
         </span>
         <Toggle checked={autoSpeak} onChange={setAutoSpeak} label="Tự đọc câu tiếng Anh" />
       </div>
 
       {!useAi && !script.length && (
         <Notice tone="warn">
-          Hội thoại tự do cần gia sư AI (chưa cấu hình API key). Bạn vẫn có thể luyện đóng vai có kịch bản ở màn hình <b>Luyện nói</b>, hoặc viết câu bên dưới để được nhận xét theo quy tắc. Xem hướng dẫn cấu hình trong <b>Cài đặt → Gia sư AI</b>.
+          Hội thoại tự do cần gia sư AI ({IS_ARTIFACT ? "chưa được cho phép dùng Claude ở trang này" : "chưa cấu hình API key"}). Bạn vẫn có thể luyện đóng vai có kịch bản ở màn hình <b>Luyện nói</b>, hoặc viết câu bên dưới để được nhận xét theo quy tắc. Xem hướng dẫn cấu hình trong <b>Cài đặt → Gia sư AI</b>.
         </Notice>
       )}
 
@@ -250,10 +252,16 @@ export function ChatPanel({ config, onTurn }: { config: ChatConfig; onTurn?: () 
         <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <div className="flex flex-wrap items-center gap-2">
             <Toggle checked={voice} onChange={setVoiceMode} label="🎙️ Hội thoại bằng giọng nói (rảnh tay)" />
-            {voice && !listening && !busy && <button className="btn-secondary btn-sm" onClick={startListening}>🎤 Nói lại</button>}
+            {voice && !listening && !busy && <button className={IS_ARTIFACT ? "btn-primary btn-sm" : "btn-secondary btn-sm"} onClick={startListening}>{IS_ARTIFACT ? "🎤 Nói" : "🎤 Nói lại"}</button>}
             {listening && <span className="text-sm text-rose-600">● Đang nghe… {heard && <i className="text-slate-600 dark:text-slate-300">“{heard}”</i>}</span>}
           </div>
-          {voice && <p className="muted mt-1 text-xs">Gia sư nói xong, phần mềm tự bật micro; bạn nói xong, câu trả lời được gửi tự động. Kết quả nhận dạng có thể sai – bạn luôn có thể gõ thay.</p>}
+          {voice && (
+            <p className="muted mt-1 text-xs">
+              {IS_ARTIFACT
+                ? "Mỗi lượt: bấm 🎤 Nói rồi nói câu trả lời; nói xong (ngừng khoảng 2 giây) câu trả lời được gửi tự động. Kết quả nhận dạng có thể sai – bạn luôn có thể gõ thay."
+                : "Gia sư nói xong, phần mềm tự bật micro; bạn nói xong, câu trả lời được gửi tự động. Kết quả nhận dạng có thể sai – bạn luôn có thể gõ thay."}
+            </p>
+          )}
           {voiceNote && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">{voiceNote}</p>}
           {askConsent && (
             <div className="mt-2">

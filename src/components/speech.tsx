@@ -1,4 +1,5 @@
 // Các nút giọng nói dùng chung: nghe mẫu, nói (nhận dạng), ghi âm & nghe lại.
+import { IS_ARTIFACT } from "../lib/platform";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import {
@@ -117,7 +118,8 @@ export function Recorder({ text, context }: { text: string; context: string }) {
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState(false);
   useEffect(() => () => { rec?.cancel(); if (url) URL.revokeObjectURL(url); }, [rec, url]);
-  if (!recordSupported()) return <span className="muted">Trình duyệt không hỗ trợ ghi âm</span>;
+  if (!recordSupported())
+    return <span className="muted">{IS_ARTIFACT ? "Ghi âm & nghe lại bản thu: dùng bản cài trên máy (trên Claude, trang không được dùng micro trực tiếp)." : "Trình duyệt không hỗ trợ ghi âm"}</span>;
 
   const allowed = profile.recordConsent || hasSessionRecordConsent();
   const begin = async () => {

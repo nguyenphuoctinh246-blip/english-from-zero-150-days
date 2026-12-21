@@ -22,6 +22,20 @@ Web App/PWA chạy trên máy của bạn: React + TypeScript + Tailwind (giao d
 | Tiếng Anh chuyên ngành | 8 module: văn phòng, kỹ thuật, sản xuất, quản lý, bảo trì, QA/QC, kinh doanh, **nhà máy gỗ MDF/HDF (9 tình huống)** |
 | Cài đặt | Hồ sơ, thời lượng, giọng, giao diện sáng/tối, quyền micro & bản ghi, cấu hình AI, sao lưu/khôi phục/xóa dữ liệu, bảng "chức năng cần gì" |
 
+## Dùng ngay trên Claude (không cần cài đặt)
+
+Phần mềm có bản chạy trực tiếp trên Claude dưới dạng artifact: mở liên kết là học, không cần Node.js, không cần API key.
+
+| | Bản trên Claude | Bản cài trên máy |
+|---|---|---|
+| Lưu tiến độ | Riêng cho từng người học trên Claude (mở ở máy khác vẫn học tiếp) | SQLite trên máy |
+| Gia sư AI | Dùng tài khoản Claude của người học (lần đầu Claude hỏi cho phép) | Cần `ANTHROPIC_API_KEY` |
+| Nói thành chữ | Đọc chính tả của Claude (Chrome/Edge, ứng dụng Claude trên máy tính); bấm 🎤 mỗi lượt | Web Speech API của trình duyệt |
+| Ghi âm & nghe lại bản thu | Không có (Claude không cho trang dùng micro trực tiếp) | Có |
+| Sao lưu | Tải tệp JSON / sao chép | Tải tệp JSON |
+
+Tệp sao lưu dùng chung định dạng, nên chuyển qua lại giữa hai bản được. Người chưa đăng nhập hoặc chỉ có quyền xem vẫn học được, nhưng tiến độ chỉ lưu trong trình duyệt của họ (trang báo rõ). Build lại bản Claude: `npm run build:claude` (kết quả trong `dist-claude/`). Chi tiết kỹ thuật: [docs/TECHNICAL.md](docs/TECHNICAL.md#8-bản-chạy-trên-claude-artifact).
+
 ## Bắt đầu nhanh
 
 Yêu cầu: **Node.js 22.13 trở lên** (dùng SQLite tích hợp sẵn `node:sqlite`, không cần cài thêm cơ sở dữ liệu), trình duyệt Chrome/Edge/Safari mới.
@@ -85,8 +99,10 @@ Không có API key, phần mềm chạy **chế độ cơ bản**: toàn bộ gi
 | `npm run dev` | Chạy máy chủ API (8787) + giao diện Vite (5173) |
 | `npm run build` | Kiểm tra kiểu TypeScript + đóng gói giao diện vào `dist/` |
 | `npm start` | Chạy bản production (API + giao diện) ở cổng 8787 |
-| `npm test` | 62 kiểm thử đơn vị/API (Vitest) |
+| `npm test` | 68 kiểm thử đơn vị/API (Vitest) |
 | `npm run test:e2e` | Kiểm thử đầu-cuối bằng Chromium (cần `npm run build` trước) |
+| `npm run build:claude` | Build bản chạy trên Claude vào `dist-claude/` |
+| `npm run test:e2e:claude` | Kiểm thử bản Claude với môi trường Claude giả lập (cần `npm run build:claude` trước) |
 | `npm run typecheck` | Kiểm tra kiểu |
 | `npm run export:curriculum` | Xuất lại `docs/CURRICULUM.md` |
 

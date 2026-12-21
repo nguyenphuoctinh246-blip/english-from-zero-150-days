@@ -1,4 +1,5 @@
 // Bài học theo ngày – trung tâm của chương trình. Cấu trúc 8 bước, tự điều chỉnh theo thời lượng.
+import { IS_ARTIFACT } from "../lib/platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { DayPlan, ErrorRecord } from "@shared/types";
@@ -29,7 +30,10 @@ export default function Lesson() {
   const store = useStore();
   const { profile, progress } = store;
   const progList = Object.values(progress);
-  const day = params.day ? Math.min(150, Math.max(1, Number(params.day) || 1)) : nextDay(progList, profile.startDay);
+  // "Bài học hôm nay": giữ nguyên ngày đang học khi vừa hoàn thành, để người học xem kết quả và phần tổng kết
+  // (không tự nhảy sang ngày kế tiếp giữa chừng). Mở lại màn hình sẽ sang ngày mới.
+  const [todayDay] = useState(() => nextDay(progList, profile.startDay));
+  const day = params.day ? Math.min(150, Math.max(1, Number(params.day) || 1)) : todayDay;
   const plan = getDay(day)!;
   const unlocked = isUnlocked(day, progList, profile.startDay);
   useStudyTimer("lesson", day, null);
@@ -415,7 +419,7 @@ function LessonSummary({ plan, score, lessonErrors }: { plan: DayPlan; score: nu
           {busy ? "Đang nhận xét…" : "🤖 Nhận xét chi tiết từ gia sư AI"}
         </button>
       ) : (
-        <p className="muted mt-3">Nhận xét chi tiết từ gia sư AI cần cấu hình API key (xem Cài đặt).</p>
+        <p className="muted mt-3">{IS_ARTIFACT ? "Nhận xét chi tiết từ gia sư AI cần cho phép trang này dùng Claude (xem Cài đặt)." : "Nhận xét chi tiết từ gia sư AI cần cấu hình API key (xem Cài đặt)."}</p>
       )}
       {aiText && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">{aiText}</p>}
       {plan.day < 150 && (

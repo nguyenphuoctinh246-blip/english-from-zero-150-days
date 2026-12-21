@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:e2e": "node tests/e2e/smoke.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "export:curriculum": "tsx scripts/export-curriculum.ts"
+    "export:curriculum": "tsx scripts/export-curriculum.ts",
+    "build:claude": "tsc -p tsconfig.json --noEmit && vite build --mode artifact",
+    "test:e2e:claude": "node tests/e2e/claude-smoke.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
