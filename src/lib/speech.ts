@@ -115,6 +115,7 @@ type Dictation = {
 
 /** Bản trên Claude: micro do Claude giữ (khả năng `dictation`); trang chỉ nhận chữ, không nhận âm thanh.
  *  Phải gọi ngay trong cú bấm của người học. Tự dừng khi người học ngừng nói khoảng 2 giây. */
+let dictationLang: string | undefined = "en"; // tiếng Anh; nếu tài khoản không hỗ trợ thì lần sau dùng ngôn ngữ mặc định
 function listenDictation(opts: ListenOpts): () => void {
   const d = claudeReady<Dictation>("dictation");
   if (!d) {
@@ -152,15 +153,23 @@ function listenDictation(opts: ListenOpts): () => void {
         rate_limited: "Micro đang bận. Thử lại sau giây lát.",
         upstream_error: "Micro hoặc dịch vụ nhận dạng gặp lỗi. Thử lại hoặc gõ câu trả lời.",
       };
-      if (reason && msg[reason]) opts.onError?.(msg[reason]);
+      if (reason === "unavailable" && dictationLang) {
+        dictationLang = undefined;
+        opts.onError?.("Đọc chính tả tiếng Anh chưa có cho tài khoản này – bấm 🎤 lần nữa để thử với ngôn ngữ mặc định.");
+      } else if (reason && msg[reason]) opts.onError?.(msg[reason]);
       if (acc.trim()) opts.onResult(acc.trim(), true);
       opts.onEnd?.();
     }),
   ];
-  d.start({ language: "en" }).catch((e: { code?: string }) => {
+  d.start(dictationLang ? { language: dictationLang } : undefined).catch((e: { code?: string }) => {
     if (e?.code === "no_gesture") opts.onError?.("Bấm nút 🎤 để bắt đầu nói.");
-    else if (e?.code === "not_granted") opts.onError?.("Bạn chưa cho phép Claude nghe. Hãy gõ câu trả lời.");
-    else if (e?.code === "unavailable") opts.onError?.("Nói thành chữ không khả dụng ở đây. Hãy gõ câu trả lời.");
+    else if (e?.code === "not_granted") opts.onError?.("Bạn chưa cho phép Claude nghe. Bật lại trong menu Quyền (Permissions) của trang, hoặc gõ câu trả lời.");
+    else if (e?.code === "dismissed") opts.onError?.("Bạn đã đóng hộp hỏi quyền. Bấm 🎤 lần nữa để cho phép.");
+    else if (e?.code === "unavailable" && dictationLang) {
+      dictationLang = undefined;
+      opts.onError?.("Đọc chính tả tiếng Anh chưa có cho tài khoản này – bấm 🎤 lần nữa để thử với ngôn ngữ mặc định.");
+    } else if (e?.code === "unavailable") opts.onError?.("Nói thành chữ không khả dụng ở đây. Hãy gõ câu trả lời.");
+    else if (e?.code === "rate_limited") opts.onError?.("Micro đang bận. Thử lại sau giây lát.");
     // bị từ chối trước khi kịp bắt đầu thì không có sự kiện "idle": tự kết thúc
     setTimeout(() => {
       if (done) return;

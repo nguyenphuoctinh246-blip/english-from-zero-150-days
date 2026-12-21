@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@shared/types";
 import { askConfirm } from "../components/ConfirmHost";
-import { IS_ARTIFACT } from "../lib/platform";
+import { IS_ARTIFACT, useClaudeCaps } from "../lib/platform";
 import { saveFile } from "../lib/saveFile";
 import { todayISO } from "@shared/logic/srs";
 import { useStore } from "../lib/store";
@@ -12,6 +12,7 @@ import { Card, Notice, PageHeader, Select, Toggle } from "../components/ui";
 
 export default function Settings() {
   const { profile, updateProfile, ai, refreshAi, reload, offline } = useStore();
+  useClaudeCaps();
   const [draft, setDraft] = useState({ name: profile.name, goal: profile.goal, occupation: profile.occupation });
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [recs, setRecs] = useState<SavedRecording[] | null>(null);
@@ -89,7 +90,7 @@ export default function Settings() {
           <div className="space-y-3">
             {IS_ARTIFACT ? (
               <>
-                <p>Nói thành chữ: {sttSupported() ? "✓ dùng tính năng đọc chính tả của Claude" : "không khả dụng ở chế độ xem này (Safari, Firefox, ứng dụng di động…) – hãy gõ câu trả lời"}.</p>
+                <p>Nói thành chữ: {sttSupported() ? "✓ dùng tính năng đọc chính tả của Claude" : "không khả dụng ở đây – chỉ có trên Chrome/Edge máy tính hoặc ứng dụng Claude cho máy tính; trên Safari, Firefox, điện thoại hãy gõ câu trả lời"}.</p>
                 <p className="muted">Micro do Claude giữ và chỉ bật khi bạn bấm 🎤; trang chỉ nhận chữ, không nhận âm thanh. Lần đầu Claude sẽ hỏi bạn cho phép; có thể tắt trong menu Quyền của trang. Ghi âm và nghe lại bản thu chỉ có ở bản cài trên máy.</p>
               </>
             ) : (

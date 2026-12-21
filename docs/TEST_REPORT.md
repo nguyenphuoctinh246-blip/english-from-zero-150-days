@@ -1,6 +1,6 @@
 # Báo cáo kiểm thử
 
-Ngày chạy: 2026-12-21 · Môi trường: Linux, Node.js 22.23, Chromium (Playwright) · Kết quả: **68/68 kiểm thử tự động đạt, 26/26 bước kiểm thử đầu-cuối (bản cài trên máy) và 12/12 bước (bản chạy trên Claude) đạt, kiểm tra kiểu TypeScript và build production không lỗi.**
+Ngày chạy: 2026-12-21 · Môi trường: Linux, Node.js 22.23, Chromium (Playwright) · Kết quả: **68/68 kiểm thử tự động đạt, 26/26 bước kiểm thử đầu-cuối (bản cài trên máy) và 15/15 bước (bản chạy trên Claude) đạt, kiểm tra kiểu TypeScript và build production không lỗi.**
 
 ## 1. Cách chạy lại
 
@@ -43,9 +43,9 @@ Kiểm thử đầu-cuối tự khởi động máy chủ production với cơ s
 25. Giao diện điện thoại (390×844) có thanh điều hướng dưới
 26. Không có lỗi JavaScript trong suốt phiên kiểm thử
 
-## 3b. Bản chạy trên Claude (`tests/e2e/claude-smoke.mjs`) – 12 bước
+## 3b. Bản chạy trên Claude (`tests/e2e/claude-smoke.mjs`) – 15 bước
 
-Chạy bản `dist-claude` trong Chromium với môi trường Claude giả lập (db lưu qua các lần tải lại, user, sample, dictation, tts, downloads): chào mừng → hồ sơ lưu đúng vùng riêng → tải lại vẫn còn tiến độ → gia sư AI qua `sample` có quy tắc sư phạm, hội thoại được lưu → nhận xét câu bằng `sample.json` → nói thành chữ bằng `dictation` → đọc mẫu bằng `tts` khi thiết bị không có giọng tiếng Anh → học trọn ngày 1 trên "Bài học hôm nay", tiến độ và thẻ lưu lên kho (< 30 tài liệu) → xuất sao lưu qua `downloads` → xóa toàn bộ qua hộp xác nhận trong trang → không lỗi JavaScript → khi không có db: báo rõ và vẫn giữ tiến độ trong trình duyệt. Chạy 4 lần liên tiếp đều đạt. Môi trường thật của Claude (quyền, khung bảo mật, giọng đọc, micro) chưa được kiểm thử tự động.
+Chạy bản `dist-claude` trong Chromium với môi trường Claude giả lập (db lưu qua các lần tải lại, user, sample, dictation, tts, downloads): chào mừng → hồ sơ lưu đúng vùng riêng → tải lại vẫn còn tiến độ → gia sư AI qua `sample` có quy tắc sư phạm, hội thoại được lưu → nhận xét câu bằng `sample.json` → nói thành chữ bằng `dictation` → đọc mẫu bằng `tts` khi thiết bị không có giọng tiếng Anh → học trọn ngày 1 trên "Bài học hôm nay", tiến độ và thẻ lưu lên kho (< 30 tài liệu) → xuất sao lưu qua `downloads` → xóa toàn bộ qua hộp xác nhận trong trang → không lỗi JavaScript → khi không có db: báo rõ và vẫn giữ tiến độ trong trình duyệt → quyền đọc chính tả đến chậm 3 giây trong khi người học đã mở bài: nút 🎤 tự bật và nói được → không có đọc chính tả: hiện lý do và cách khắc phục. Các khả năng được giả lập trả về sau khi trang đã vẽ xong (như Claude thật). Chạy nhiều lần liên tiếp đều đạt. Môi trường thật của Claude (quyền, khung bảo mật, giọng đọc, micro) chưa được kiểm thử tự động.
 
 ## 4. Lỗi phát hiện và đã sửa trong quá trình kiểm thử
 
@@ -56,6 +56,7 @@ Chạy bản `dist-claude` trong Chromium với môi trường Claude giả lậ
 | Trang chủ khen "học rất đều đặn" khi chưa học ngày nào | Lời khuyên mặc định không xét dữ liệu rỗng | Thông báo "chưa có dữ liệu học tập" khi chưa có phiên học |
 | Kiểm thử đầu-cuối để sót tiến trình máy chủ | Dừng `npx` không dừng tiến trình con | Khởi chạy máy chủ trực tiếp bằng `node --import tsx` |
 | `npm start` không chạy trên Windows | Cú pháp `NODE_ENV=production cmd` | Dùng cờ `--prod` |
+| Bản Claude: nút 🎤 kẹt ở "🎙✕" khi Claude cấp quyền đọc chính tả sau khi trang đã vẽ (người dùng báo) | Nút chỉ kiểm tra một lần lúc vẽ | Nút tự vẽ lại khi Claude cấp quyền; khi không có thì giải thích lý do. Nút chờ/giải thích đặt `type="button"` để Enter vẫn gửi câu trả lời |
 | Ở "Bài học hôm nay", vừa đạt bài kiểm tra cuối buổi thì trang nhảy sang ngày kế tiếp, người học không thấy kết quả và phần tổng kết | Ngày hiển thị tính lại theo tiến độ mới | Giữ nguyên ngày đang học cho tới khi mở lại màn hình |
 | Từ chuyên ngành đã "thêm vào lịch ôn tập" không bao giờ xuất hiện ở màn hình Ôn tập | Hàng đợi ôn chỉ nhận từ trong bài học | Hàng đợi dùng toàn bộ từ học chủ động (bài học + chuyên ngành) |
 | Làm lại bài kiểm tra cuối buổi ra đúng đề cũ (người học vừa thấy đáp án) | Đề tất định theo ngày | Mỗi lần làm lại tạo đề khác; có kiểm thử |

@@ -1,5 +1,8 @@
 // Các nút giọng nói dùng chung: nghe mẫu, nói (nhận dạng), ghi âm & nghe lại.
-import { IS_ARTIFACT } from "../lib/platform";
+import { claudeKnown, IS_ARTIFACT, useClaudeCaps } from "../lib/platform";
+
+export const NO_DICTATION_VI =
+  "Trên Claude, nói thành chữ dùng tính năng đọc chính tả của Claude và chỉ có trên Chrome hoặc Edge trên máy tính, hoặc cửa sổ chính của ứng dụng Claude cho máy tính (bản mới). Safari, Firefox và ứng dụng Claude trên điện thoại chưa hỗ trợ – hãy mở trang bằng Chrome/Edge trên máy tính, hoặc gõ câu trả lời (vẫn được nhận xét đầy đủ).";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
 import {
@@ -74,7 +77,18 @@ export function MicButton({ onText, onInterim }: { onText: (t: string) => void; 
   const [err, setErr] = useState("");
   const stopRef = useRef<() => void>(() => {});
   useEffect(() => () => stopRef.current(), []);
-  if (!sttSupported()) return <span className="muted" title="Trình duyệt không hỗ trợ nhận dạng giọng nói">🎙️✕</span>;
+  useClaudeCaps();
+  if (IS_ARTIFACT && !claudeKnown("dictation"))
+    return <button type="button" className="btn-secondary btn-sm" disabled title="Đang chuẩn bị micro…">🎙️ …</button>;
+  if (!sttSupported())
+    return IS_ARTIFACT ? (
+      <span className="relative">
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setErr(err ? "" : NO_DICTATION_VI)} aria-expanded={!!err}>🎙️ Không có micro ở đây – vì sao?</button>
+        {err && <span className="mt-1 block max-w-md text-xs text-amber-700 dark:text-amber-300">{err}</span>}
+      </span>
+    ) : (
+      <span className="muted" title="Trình duyệt không hỗ trợ nhận dạng giọng nói">🎙️✕</span>
+    );
   const start = () => {
     setErr("");
     setOn(true);

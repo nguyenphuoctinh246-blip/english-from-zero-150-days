@@ -19,7 +19,8 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 // Môi trường Claude giả lập, nạp trước mọi script của trang
-const mockClaude = ({ withDb }) => {
+const mockClaude = ({ withDb, noDictation = false, delay = 1200, seed = null }) => {
+  if (seed && !localStorage.getItem("efz-claude-data-v1")) localStorage.setItem("efz-claude-data-v1", JSON.stringify(seed));
   const KEY = "__mock_db";
   const load = () => JSON.parse(localStorage.getItem(KEY) || "{}");
   const save = (d) => localStorage.setItem(KEY, JSON.stringify(d));
@@ -60,8 +61,9 @@ const mockClaude = ({ withDb }) => {
   };
   const tts = { speak: async () => { window.__spoken = (window.__spoken || 0) + 1; }, stop() {} };
   const downloads = { save: async ({ filename, data }) => { window.__saved = { filename, size: data.length }; return { status: "saved" }; } };
-  const caps = { db: withDb ? db : null, user: withDb ? user : null, sample, dictation, tts, downloads };
-  window.claude = { use: async (n) => caps[n] ?? null };
+  const caps = { db: withDb ? db : null, user: withDb ? user : null, sample, dictation: noDictation ? null : dictation, tts, downloads };
+  // như Claude thật: khả năng chỉ có SAU khi trang đã vẽ xong lần đầu
+  window.claude = { use: (n) => new Promise((r) => setTimeout(() => r(caps[n] ?? null), n === "dictation" ? delay : 300)) };
   // trình duyệt không đầu không có giọng tiếng Anh → dùng tts của Claude
 };
 
@@ -106,6 +108,16 @@ try {
     const prof = d["data/users/viewer-1/profile"];
     if (!prof?.profile?.onboarded || prof.profile.name !== "Lan" || prof.profile.minutesPerDay !== 30) throw new Error(JSON.stringify(prof));
     if (Object.keys(d).some((k) => !k.startsWith("data/users/viewer-1/"))) throw new Error("có dữ liệu ngoài vùng riêng: " + Object.keys(d));
+  });
+
+  await step("Nút 🎤 dùng được trên trang tĩnh (bước Ngữ pháp) dù Claude cấp quyền muộn", async () => {
+    await page.getByRole("link", { name: /Bài học hôm nay/ }).first().click();
+    await page.getByRole("button", { name: /Mẫu câu & ngữ pháp/ }).click();
+    const sec = page.locator("section.card").filter({ hasText: "Mẫu câu & ngữ pháp" });
+    await sec.getByRole("button", { name: /Nói/ }).first().waitFor({ timeout: 6000 });
+    if (await sec.getByText("🎙️✕").count()) throw new Error("vẫn hiện 🎙️✕");
+    await sec.getByRole("button", { name: /Nói/ }).first().click();
+    await page.waitForFunction(() => [...document.querySelectorAll("section input")].some((i) => i.value.includes("I go to work every day")), null, { timeout: 5000 });
   });
 
   await step("Tải lại trang: tiến độ được đọc lại từ Claude (không phải làm lại chào mừng)", async () => {
@@ -215,6 +227,35 @@ try {
     if (await p2.getByPlaceholder("Ví dụ: Minh").count()) throw new Error("mất tiến độ sau khi tải lại");
   });
   await ctx2.close();
+
+  // Người học đã học trước đó, mở thẳng bài học ngay khi trang vừa tải, Claude cấp quyền chậm (3 giây)
+  const seed = { profile: { name: "Lan", onboarded: true, minutesPerDay: 45, startDay: 1 }, progress: {}, cards: {}, errors: [], sessions: {}, assessments: [], conversations: {}, usage: { date: "", requests: 0 } };
+  const openGrammar = async (p) => {
+    await p.goto(BASE);
+    await p.getByRole("link", { name: /Bài học hôm nay/ }).first().click();
+    await p.getByRole("button", { name: /Mẫu câu & ngữ pháp/ }).click();
+    return p.locator("section.card").filter({ hasText: "Mẫu câu & ngữ pháp" });
+  };
+  const ctx3 = await browser.newContext();
+  await ctx3.addInitScript(mockClaude, { withDb: false, delay: 3000, seed });
+  const p3 = await ctx3.newPage();
+  await step("Quyền đọc chính tả đến chậm: nút 🎤 tự bật khi Claude cấp xong, bấm nói được", async () => {
+    const sec = await openGrammar(p3);
+    await sec.getByRole("button", { name: /Nói/ }).first().waitFor({ timeout: 8000 });
+    await sec.getByRole("button", { name: /Nói/ }).first().click();
+    await p3.waitForFunction(() => [...document.querySelectorAll("section input")].some((i) => i.value.includes("I go to work every day")), null, { timeout: 5000 });
+  });
+  await ctx3.close();
+
+  const ctx4 = await browser.newContext();
+  await ctx4.addInitScript(mockClaude, { withDb: false, noDictation: true, seed });
+  const p4 = await ctx4.newPage();
+  await step("Không có đọc chính tả (Safari/điện thoại): giải thích rõ lý do và cách khắc phục", async () => {
+    const sec = await openGrammar(p4);
+    await sec.getByRole("button", { name: /vì sao/ }).first().click();
+    await sec.getByText(/Chrome hoặc Edge/).first().waitFor({ timeout: 4000 });
+  });
+  await ctx4.close();
 } finally {
   await browser.close();
   server.close();

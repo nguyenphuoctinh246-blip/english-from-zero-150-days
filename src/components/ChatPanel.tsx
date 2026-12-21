@@ -5,7 +5,7 @@ import { errorLabel } from "@shared/logic/adaptive";
 import { api, ApiError } from "../lib/api";
 import { useStore } from "../lib/store";
 import { correctSentence, englishParts } from "../lib/correct";
-import { IS_ARTIFACT } from "../lib/platform";
+import { IS_ARTIFACT, useClaudeCaps } from "../lib/platform";
 import { giveSttConsent, hasSttConsent, listen, speak, stopSpeaking, sttSupported, ttsSupported } from "../lib/speech";
 import { FeedbackView, SentenceInput } from "./learning";
 import { SpeakButton } from "./speech";
@@ -38,6 +38,7 @@ export function ChatPanel({ config, onTurn }: { config: ChatConfig; onTurn?: () 
   const [showHint, setShowHint] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const useAi = ai.enabled;
+  useClaudeCaps(); // vẽ lại khi Claude cấp xong quyền đọc chính tả
   const script = config.roleplay?.script ?? [];
 
   useEffect(() => {
